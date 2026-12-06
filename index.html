@@ -32,7 +32,7 @@ html[data-theme="midnight"]{
   --card-shadow: 0 24px 64px rgba(0,0,0,0.55), 0 0 45px rgba(240, 190, 114, 0.14);
   --hz: rgba(240, 158, 82, 0.55);
 }
-html.lite #horizon{filter:none}
+html.lite #horizon{filter:none;-webkit-mask-image:linear-gradient(transparent,#000 28%,#000 72%,transparent);mask-image:linear-gradient(transparent,#000 28%,#000 72%,transparent)}
 html[data-theme="morning"]{
   --bg0: #fcf6ec; --bg1: #f8e6ce; --bg2: #f0d3b6;
   --ink: #44241d; --ink-dim: rgba(68, 36, 29, 0.75); --ink-faint: rgba(68, 36, 29, 0.45);
@@ -593,7 +593,6 @@ document.addEventListener("visibilitychange",()=>{
   if(document.hidden){ bgSong.pause(); }
   else {
     if(songStarted && !soundMuted){ const p=bgSong.play(); if(p&&p.catch)p.catch(()=>{}); }
-    if(played && !messageOn && matchMedia("(max-width:700px), (pointer:coarse)").matches) revealMessage(false);
   }
 });
 /* ================= PALETTES & THEMES ================= */
@@ -773,20 +772,23 @@ function growPath(path, len, dur){
 }
 
 function bloomRing(petals, baseDelay, dur, step=20){
-  return new Promise(res=>{
-    if(!petals.length){res();return;}
-    if(REDUCED){
-      petals.forEach(p=>{p.el.style.transform=p.to; p.el.style.opacity=(p.op==null?1:p.op);});
-      res(); return;
-    }
-    let done = 0;
-    petals.forEach((p, i)=>{
-      const a = p.el.animate(
-        [{transform:p.from, opacity:0}, {transform:p.to, opacity:(p.op==null?1:p.op)}],
-        {duration:dur, delay:Math.max(0, baseDelay + i*step + R(0,80)), easing:"cubic-bezier(.34,1.4,.4,1)", fill:"forwards"}
+  if(!petals.length) return Promise.resolve();
+  if(REDUCED){
+    petals.forEach(p=>{p.el.style.transform=p.to; p.el.style.opacity=(p.op==null?1:p.op);});
+    return Promise.resolve();
+  }
+  const animations = petals.map((p,i)=>{
+    try {
+      return p.el.animate(
+        [{transform:p.from,opacity:0},{transform:p.to,opacity:(p.op==null?1:p.op)}],
+        {duration:dur,delay:Math.max(0,baseDelay+i*step+R(0,80)),easing:"cubic-bezier(.34,1.4,.4,1)",fill:"forwards"}
       );
-      a.onfinish = ()=>{ if(++done === petals.length) res(); };
-    });
+    } catch (_) { return null; }
+  });
+  // A canceled WAAPI animation rejects `finished`; settle it as a completed
+  // petal and commit the same final styles so the sequence cannot hang.
+  return Promise.all(animations.map(a=>a ? Promise.resolve(a.finished).catch(()=>{}) : Promise.resolve())).then(()=>{
+    petals.forEach(p=>{p.el.style.transform=p.to;p.el.style.opacity=(p.op==null?1:p.op);});
   });
 }
 
@@ -1240,8 +1242,7 @@ function rippleFx(x, y){
 }
 
 async function playSequence(){
-  if(played) return; played = true;
-  const mobileLayout = matchMedia("(max-width:700px), (pointer:coarse)").matches;
+  if(played) return; played = true; ensureParticleLoop();
   document.getElementById("intro").classList.add("hidden");
   document.getElementById("horizon").classList.add("on");
   setCam(1.55, 0);
@@ -1253,10 +1254,6 @@ async function playSequence(){
     revealMessage(true);
     return;
   }
-
-  // Keep the full mobile bloom sequence. This is only a safety net for a
-  // browser that suspends an animation callback for an unusually long time.
-  if(mobileLayout) setTimeout(()=>{ if(!messageOn) revealMessage(false); }, 18000);
 
   // 1. Hero bloom timelapse in close-up
   await wait(350);
@@ -1415,14 +1412,24 @@ const dust = document.getElementById("dust"), dctx = dust.getContext("2d");
 let fireflies = [], fallingPetals = [], extra = [], dustOn = false, dustW = 0, dustH = 0, dustDpr = 1;
 
 function sizeDust(){
-  const r = dust.getBoundingClientRect();
-  dustDpr = Math.min(LITE ? 1.5 : 2, devicePixelRatio || 1);
-  dustW = r.width; dustH = r.height;
-  dust.width = Math.round(r.width * dustDpr); dust.height = Math.round(r.height * dustDpr);
-  dust.style.width = r.width + "px"; dust.style.height = r.height + "px";
+  const w = dust.parentElement.clientWidth, h = dust.parentElement.clientHeight;
+  const dpr = Math.min(LITE ? 1.5 : 2, devicePixelRatio || 1);
+  if(!w || !h || (w === dustW && h === dustH && dpr === dustDpr)) return;
+  const sx = dustW ? w / dustW : 1, sy = dustH ? h / dustH : 1;
+  dustW = w; dustH = h; dustDpr = dpr;
+  const backingW = Math.round(w * dpr), backingH = Math.round(h * dpr);
+  if(dust.width !== backingW) dust.width = backingW;
+  if(dust.height !== backingH) dust.height = backingH;
   dctx.setTransform(dustDpr,0,0,dustDpr,0,0);
+  fireflies.forEach(p=>{p.x=Math.max(0,Math.min(w,p.x*sx));p.y=Math.max(0,Math.min(h,p.y*sy));});
 }
-addEventListener("resize", sizeDust); sizeDust();
+let dustResizeT = 0;
+function scheduleDustResize(){clearTimeout(dustResizeT);dustResizeT=setTimeout(sizeDust,100);}
+addEventListener("resize", scheduleDustResize, {passive:true});
+if(window.visualViewport) visualViewport.addEventListener("resize",scheduleDustResize,{passive:true});
+const dustResizeObserver = new ResizeObserver(scheduleDustResize);
+dustResizeObserver.observe(dust.parentElement);
+sizeDust();
 
 function seedDust(n){
   fireflies = [];
@@ -1559,11 +1566,16 @@ function loop(t){
     dctx.beginPath(); dctx.arc(e.x, e.y, e.r, 0, 6.28); dctx.fill();
   }
   dctx.globalAlpha = 1;
-  if(dustOn || fallingPetals.length || hearts.length || extra.length) ensureParticleLoop();
+  if(played || dustOn || fallingPetals.length || hearts.length || extra.length) ensureParticleLoop();
 }
 document.addEventListener("visibilitychange",()=>{
   if(document.hidden){cancelAnimationFrame(particleRAF);particleRAF=0;clearTimeout(particleTimer);particleTimer=0;}
-  else if(played)ensureParticleLoop();
+  else {lastT=0;sizeDust();if(played)ensureParticleLoop();}
+});
+addEventListener("pagehide",()=>{bgSong.pause();cancelAnimationFrame(particleRAF);particleRAF=0;clearTimeout(particleTimer);particleTimer=0;});
+addEventListener("pageshow",()=>{
+  lastT=0;
+  if(!document.hidden){sizeDust();if(played)ensureParticleLoop();if(songStarted&&!soundMuted){const p=bgSong.play();if(p&&p.catch)p.catch(()=>{});}}
 });
 
 /* Subtle camera parallax on cursor move */
