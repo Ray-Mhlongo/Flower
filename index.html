@@ -384,8 +384,9 @@ html[data-theme="morning"] #stars,html[data-theme="vintage"] #stars{display:none
 @keyframes gFloat{0%{transform:translateY(0) scale(.7);opacity:0}15%{opacity:.7}100%{transform:translate(var(--dx),-110vh) scale(1.1);opacity:0}}
 @media (prefers-reduced-motion:reduce){#gGlow,.g-btn,#stars i,#stars b,.gh,#letterCard{animation:none!important}}
 @media (pointer:coarse), (max-width:700px){
-  #message{padding:12px 12px calc(84px + env(safe-area-inset-bottom)); overflow-y:auto; overscroll-behavior:contain}
-  #letterCard{width:min(100%,480px); max-height:calc(100dvh - 104px - env(safe-area-inset-bottom)); overflow-y:auto; padding:20px 18px; border-radius:20px; background:rgba(11,19,41,.96); box-shadow:0 12px 30px rgba(0,0,0,.38); animation:none; transform:translateY(12px)}
+  #message{padding:calc(12px + env(safe-area-inset-top)) 12px calc(112px + env(safe-area-inset-bottom)); overflow-y:auto; overscroll-behavior:contain; scrollbar-width:none}
+  #message::-webkit-scrollbar,#letterCard::-webkit-scrollbar{display:none}
+  #letterCard{width:min(100%,480px); max-height:calc(100dvh - 124px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); overflow-y:auto; overscroll-behavior:contain; padding:20px 18px; border-radius:20px; background:rgba(11,19,41,.96); box-shadow:0 12px 30px rgba(0,0,0,.38); animation:none; transform:translateY(12px); flex:0 1 auto}
   #letterCard.shown{transform:translateY(0)}
   #mName{font-size:clamp(48px,13vw,72px); line-height:1; text-shadow:none}
   #mOccasion{font-size:9px; letter-spacing:.25em; margin-bottom:8px}
@@ -396,15 +397,14 @@ html[data-theme="morning"] #stars,html[data-theme="vintage"] #stars{display:none
   #mBody p{margin:.22em 0}
   #mFrom{font-size:17px; margin-top:12px}
   .mline{transition:opacity .35s ease}
-  #toast{bottom:calc(76px + env(safe-area-inset-bottom)); max-width:calc(100vw - 24px); white-space:normal; text-align:center; font-size:16px}
-  .chip{backdrop-filter:none; -webkit-backdrop-filter:none; background:rgba(13,21,44,.94)}
+  #toast{bottom:calc(116px + env(safe-area-inset-bottom)); max-width:calc(100vw - 24px); white-space:normal; text-align:center; font-size:16px}
+  .chip{backdrop-filter:none; -webkit-backdrop-filter:none; background:rgba(13,21,44,.94); min-height:44px; justify-content:center; padding:10px 12px; touch-action:manipulation}
   #sky,.sway,.leafSway,.breathe{animation:none!important}
   #horizon{filter:none}
   #grain{display:none}
 }
 @media (pointer:coarse) and (max-height:700px){
-  #message{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
-  #letterCard{max-height:calc(100dvh - 88px - env(safe-area-inset-bottom)); padding:14px 16px}
+  #letterCard{max-height:calc(100dvh - 124px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); padding:14px 16px}
   #mName{font-size:clamp(42px,11vw,58px)}
   #mRule{margin:7px auto 8px}
   #mFrom{margin-top:8px}
@@ -1305,12 +1305,13 @@ function revealMessage(instant){
 
   setTimeout(() => { card.classList.add("shown"); }, instant ? 50 : 200);
 
-  const delays = instant ? [0,0,0,0,0] : [350, 750, 1150, 1600, 1600 + PARAMS.lines.length*450];
+  const mobileLayout = matchMedia("(max-width:700px), (pointer:coarse)").matches;
+  const delays = instant ? [0,0,0,0,0] : mobileLayout ? [60,110,160,210,300 + PARAMS.lines.length*60] : [350, 750, 1150, 1600, 1600 + PARAMS.lines.length*450];
   const seq = ["mOccasion", "mName", "mRule", "mBody", "mFrom"];
   seq.forEach((id, i)=>{
     const el = document.getElementById(id);
     if(id === "mBody"){
-      [...body.children].forEach((p, j) => setTimeout(() => { p.style.opacity = 1; }, delays[3] + j*450));
+      [...body.children].forEach((p, j) => setTimeout(() => { p.style.opacity = 1; }, delays[3] + j*(mobileLayout?70:450)));
       body.style.opacity = 1;
       setTimeout(() => el.classList.add("shown"), delays[3]);
     } else {
@@ -1322,7 +1323,7 @@ function revealMessage(instant){
   setTimeout(() => {
     document.getElementById("chrome").classList.add("on");
     startDust();
-  }, instant ? 300 : delays[4] + 800);
+  }, instant ? 300 : delays[4] + (mobileLayout?250:800));
 }
 
 /* ================= INTERACTIONS & SPECIAL ROSE CLICK ================= */
