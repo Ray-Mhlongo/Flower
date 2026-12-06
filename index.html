@@ -1254,23 +1254,21 @@ async function playSequence(){
     return;
   }
 
+  // Keep the full mobile bloom sequence. This is only a safety net for a
+  // browser that suspends an animation callback for an unusually long time.
+  if(mobileLayout) setTimeout(()=>{ if(!messageOn) revealMessage(false); }, 18000);
+
   // 1. Hero bloom timelapse in close-up
   await wait(350);
   const blooming = hero.bloom();
   await wait(900);
   setCam(1.25, 1600);
-  if(mobileLayout) await Promise.race([blooming.catch(()=>{}), wait(2200)]);
-  else await blooming;
+  await blooming;
 
   // 2. Pulse from hero, camera pulls back smoothly
   rippleFx(hero.cx, hero.cy);
   setCam(0.95, 3200);
   await wait(400);
-
-  // On phones, show the letter while the meadow finishes growing. Background
-  // tabs can throttle animations, so neither the hero bloom nor flower wave
-  // should block the message indefinitely.
-  if(mobileLayout && !messageOn) revealMessage(false);
 
   // 3. Gradual botanical flowering wave across the meadow
   // Staggered by layer (back -> mid -> front) and radial distance from center
