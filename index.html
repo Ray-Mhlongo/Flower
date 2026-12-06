@@ -107,7 +107,7 @@ body{
   position:absolute; inset:0; width:100%; height:100%;
   overflow:visible; pointer-events:none;
 }
-#garden g{will-change:transform,opacity}
+#garden g{will-change:auto}
 
 #veil{
   position:absolute; inset:0; background:var(--veil); opacity:0;
@@ -192,7 +192,7 @@ html.lite #grain{display:none}
   border:1px solid var(--card-border);
   border-radius:26px;
   box-shadow:var(--card-shadow);
-  backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px);
+  backdrop-filter:none; -webkit-backdrop-filter:none;
   opacity:0; transform:translateY(24px) scale(0.96);
   transition:opacity 1.2s ease, transform 1.2s var(--ease-out);
   pointer-events:auto;
@@ -351,7 +351,7 @@ html.lite #grain{display:none}
 
 #intro,#createBtn{display:none}
 #mName{font-family:"Great Vibes",var(--serif);font-weight:400;font-size:clamp(58px,14vw,92px);line-height:1.1}
-#letterCard{animation:cardBeat 4.2s ease-in-out 3s infinite}
+#letterCard{animation:none}
 @keyframes cardBeat{0%,100%{box-shadow:var(--card-shadow)}50%{box-shadow:0 24px 64px rgba(0,0,0,.55),0 0 70px rgba(255,138,161,.32)}}
 #stars{position:absolute;inset:0;pointer-events:none}
 #stars i{position:absolute;border-radius:50%;background:#fff3d6;box-shadow:0 0 6px 1px rgba(255,236,200,.7);opacity:.15;animation:twk 4s ease-in-out infinite}
@@ -383,6 +383,32 @@ html[data-theme="morning"] #stars,html[data-theme="vintage"] #stars{display:none
 .gh{position:absolute;bottom:-30px;color:#ff8aa1;opacity:0;pointer-events:none;animation:gFloat linear infinite}
 @keyframes gFloat{0%{transform:translateY(0) scale(.7);opacity:0}15%{opacity:.7}100%{transform:translate(var(--dx),-110vh) scale(1.1);opacity:0}}
 @media (prefers-reduced-motion:reduce){#gGlow,.g-btn,#stars i,#stars b,.gh,#letterCard{animation:none!important}}
+@media (pointer:coarse), (max-width:700px){
+  #message{padding:12px 12px calc(84px + env(safe-area-inset-bottom)); overflow-y:auto; overscroll-behavior:contain}
+  #letterCard{width:min(100%,480px); max-height:calc(100dvh - 104px - env(safe-area-inset-bottom)); overflow-y:auto; padding:20px 18px; border-radius:20px; background:rgba(11,19,41,.96); box-shadow:0 12px 30px rgba(0,0,0,.38); animation:none; transform:translateY(12px)}
+  #letterCard.shown{transform:translateY(0)}
+  #mName{font-size:clamp(48px,13vw,72px); line-height:1; text-shadow:none}
+  #mOccasion{font-size:9px; letter-spacing:.25em; margin-bottom:8px}
+  .card-ornament{margin-bottom:8px}
+  #mRule{margin:10px auto 12px}
+  #mBody{font-size:clamp(17px,4.8vw,21px); line-height:1.3; max-width:32ch}
+  #mBody, #mBody p{overflow-wrap:anywhere}
+  #mBody p{margin:.22em 0}
+  #mFrom{font-size:17px; margin-top:12px}
+  .mline{transition:opacity .35s ease}
+  #toast{bottom:calc(76px + env(safe-area-inset-bottom)); max-width:calc(100vw - 24px); white-space:normal; text-align:center; font-size:16px}
+  .chip{backdrop-filter:none; -webkit-backdrop-filter:none; background:rgba(13,21,44,.94)}
+  #sky,.sway,.leafSway,.breathe{animation:none!important}
+  #horizon{filter:none}
+  #grain{display:none}
+}
+@media (pointer:coarse) and (max-height:700px){
+  #message{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
+  #letterCard{max-height:calc(100dvh - 88px - env(safe-area-inset-bottom)); padding:14px 16px}
+  #mName{font-size:clamp(42px,11vw,58px)}
+  #mRule{margin:7px auto 8px}
+  #mFrom{margin-top:8px}
+}
 #finale{position:fixed;inset:0;z-index:90;background:radial-gradient(ellipse at 50% 42%,#1a0a1c,#05020a 70%);opacity:0;visibility:hidden;transition:opacity 1.4s ease,visibility 1.4s}
 #finale.on{opacity:1;visibility:visible}
 #finC{position:absolute;inset:0;width:100%;height:100%}
@@ -548,8 +574,8 @@ const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const LITE = (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4) || (navigator.deviceMemory && navigator.deviceMemory <= 4) || (innerWidth < 700 && matchMedia("(pointer: coarse)").matches);
 if(LITE) document.documentElement.classList.add("lite");
 
-/* ================= WEB AUDIO SYNTHESIZER ================= */
-let audioCtx = null, soundMuted = false;
+/* The supplied audio file is the only audio source. */
+let soundMuted = false;
 const bgSong = document.getElementById("bgSong");
 let songStarted = false, finaleDucked = false;
 bgSong.volume = 0;
@@ -568,56 +594,6 @@ document.addEventListener("visibilitychange",()=>{
   if(document.hidden){ bgSong.pause(); }
   else if(songStarted && !soundMuted){ const p=bgSong.play(); if(p&&p.catch)p.catch(()=>{}); }
 });
-function initAudio(){
-  if(audioCtx) return;
-  try {
-    const AC = window.AudioContext || window.webkitAudioContext;
-    if(AC) audioCtx = new AC();
-  } catch(e){}
-}
-function playTone(freq, type="sine", startDelay=0, dur=0.6, vol=0.08){
-  if(soundMuted || !audioCtx) return;
-  if(audioCtx.state === "suspended") audioCtx.resume();
-  const now = audioCtx.currentTime + startDelay;
-  const osc = audioCtx.createOscillator();
-  const gain = audioCtx.createGain();
-  osc.type = type;
-  osc.frequency.setValueAtTime(freq, now);
-  gain.gain.setValueAtTime(0.0001, now);
-  gain.gain.exponentialRampToValueAtTime(vol * 0.35, now + 0.04);
-  gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
-  osc.connect(gain);
-  gain.connect(audioCtx.destination);
-  osc.start(now);
-  osc.stop(now + dur + 0.05);
-}
-const CHORDS = [
-  [329.63, 392.00, 493.88, 587.33, 659.25], // Em9
-  [261.63, 329.63, 392.00, 523.25, 659.25], // Cmaj7
-  [293.66, 369.99, 440.00, 587.33, 739.99]  // Dadd9
-];
-function playBloomChime(){
-  const chord = pick(CHORDS);
-  chord.forEach((f, i) => {
-    playTone(f * 1.5, "sine", i * 0.12, 1.4, 0.05);
-  });
-}
-function playFlowerTapChime(kind){
-  if(kind === "rose"){
-    // Rich romantic harp chord for the rose
-    [440, 554.37, 659.25, 880].forEach((f, i) => {
-      playTone(f, "sine", i * 0.08, 0.85, 0.07);
-    });
-    return;
-  }
-  const bases = {tulip: 523.25, sun: 392, daisy: 587.33, lavender: 659.25, hero: 329.63};
-  const base = bases[kind] || 440;
-  const semitones = [1, 1.125, 1.25, 1.333, 1.5, 1.667];
-  const f = base * pick(semitones);
-  playTone(f, "sine", 0, 0.7, 0.07);
-  playTone(f * 2, "triangle", 0.02, 0.4, 0.02);
-}
-
 /* ================= PALETTES & THEMES ================= */
 function getPalettes(theme){
   if(theme === "morning"){
@@ -1263,7 +1239,6 @@ function rippleFx(x, y){
 
 async function playSequence(){
   if(played) return; played = true;
-  initAudio();
   document.getElementById("intro").classList.add("hidden");
   document.getElementById("horizon").classList.add("on");
   setCam(1.55, 0);
@@ -1278,7 +1253,6 @@ async function playSequence(){
 
   // 1. Hero bloom timelapse in close-up
   await wait(350);
-  playBloomChime();
   const blooming = hero.bloom();
   await wait(900);
   setCam(1.25, 1600);
@@ -1286,8 +1260,6 @@ async function playSequence(){
 
   // 2. Pulse from hero, camera pulls back smoothly
   rippleFx(hero.cx, hero.cy);
-  playTone(261.63, "sine", 0, 1.8, 0.08);
-  playTone(392.00, "triangle", 0.05, 1.5, 0.04);
   setCam(0.95, 3200);
   await wait(400);
 
@@ -1365,7 +1337,7 @@ function burst(svgX, svgY, n=16){
   const pt = garden.createSVGPoint(); pt.x = svgX; pt.y = svgY;
   const loc = pt.matrixTransform(garden.getScreenCTM());
   const r = garden.getBoundingClientRect();
-  dustBurst((loc.x-r.left)/r.width*dust.width, (loc.y-r.top)/r.height*dust.height, n);
+  dustBurst((loc.x-r.left)/r.width*dustW, (loc.y-r.top)/r.height*dustH, n);
 }
 
 /* Cascade of 30+ floating rose petals on rose click */
@@ -1373,10 +1345,11 @@ function rosePetalBurst(svgX, svgY, n=32){
   const pt = garden.createSVGPoint(); pt.x = svgX; pt.y = svgY;
   const loc = pt.matrixTransform(garden.getScreenCTM());
   const r = garden.getBoundingClientRect();
-  const screenX = (loc.x-r.left)/r.width*dust.width;
-  const screenY = (loc.y-r.top)/r.height*dust.height;
+  const screenX = (loc.x-r.left)/r.width*dustW;
+  const screenY = (loc.y-r.top)/r.height*dustH;
 
   for(let i=0; i<n; i++){
+    if(fallingPetals.length >= (LITE ? 24 : 80)) break;
     const ang = Math.random() * 6.28;
     const speed = Math.random() * 3.8 + 1.2;
     fallingPetals.push({
@@ -1401,7 +1374,6 @@ function tapFlower(rec){
   rec.pulse.style.transform = "scale(1.2)";
   setTimeout(() => { rec.pulse.style.transform = ""; rec.pulse.style.transition = ""; }, 380);
 
-  playFlowerTapChime(rec.kind);
   burst(rec.x, rec.y, 20);
 
   // Special behavior for Roses!
@@ -1424,7 +1396,6 @@ function secretBloom(){
   const sy = hero ? hero.cy + VR.h * 0.28 : 640;
   const mini = createRose(fxLayer, sx, sy + 60, sx, sy, {r:44, detail:2, layerRank:3});
   mini.grow(500).then(()=>mini.bloomHead());
-  playBloomChime();
   setTimeout(() => {
     burst(sx, sy, 35);
     rosePetalBurst(sx, sy, 40);
@@ -1433,14 +1404,15 @@ function secretBloom(){
 
 /* ================= CANVAS PARTICLES (Lucciole & Falling Petals) ================= */
 const dust = document.getElementById("dust"), dctx = dust.getContext("2d");
-let fireflies = [], fallingPetals = [], extra = [], dustOn = false;
+let fireflies = [], fallingPetals = [], extra = [], dustOn = false, dustW = 0, dustH = 0, dustDpr = 1;
 
 function sizeDust(){
   const r = dust.getBoundingClientRect();
-  const dpr = Math.min(LITE ? 1.5 : 2, devicePixelRatio || 1);
-  dust.width = Math.round(r.width * dpr); dust.height = Math.round(r.height * dpr);
+  dustDpr = Math.min(LITE ? 1.5 : 2, devicePixelRatio || 1);
+  dustW = r.width; dustH = r.height;
+  dust.width = Math.round(r.width * dustDpr); dust.height = Math.round(r.height * dustDpr);
   dust.style.width = r.width + "px"; dust.style.height = r.height + "px";
-  dctx.setTransform(dpr,0,0,dpr,0,0);
+  dctx.setTransform(dustDpr,0,0,dustDpr,0,0);
 }
 addEventListener("resize", sizeDust); sizeDust();
 
@@ -1448,7 +1420,7 @@ function seedDust(n){
   fireflies = [];
   for(let i=0; i<n; i++){
     fireflies.push({
-      x: Math.random()*dust.width, y: Math.random()*dust.height,
+      x: Math.random()*dustW, y: Math.random()*dustH,
       r: Math.random()*2.2 + 0.8,
       speedY: Math.random()*0.3 + 0.1,
       speedX: (Math.random()-0.5)*0.25,
@@ -1460,7 +1432,9 @@ function seedDust(n){
 seedDust(LITE ? 35 : 65);
 
 function dustBurst(x, y, n){
+  ensureParticleLoop();
   for(let i=0; i<n; i++){
+    if(extra.length >= (LITE ? 60 : 180)) break;
     extra.push({
       x, y,
       vx: (Math.random()-0.5)*3.4, vy: -Math.random()*3.6 - 0.8,
@@ -1469,14 +1443,14 @@ function dustBurst(x, y, n){
   }
 }
 
-function startDust(){ dustOn = true; setTimeout(()=>whisper("there's one more surprise for you ♥",4500),2500); }
+function startDust(){ dustOn = true; ensureParticleLoop(); setTimeout(()=>whisper("there's one more surprise for you ♥",4500),2500); }
 
 // Periodic ambient drifting petals
 setInterval(()=>{
-  if(document.hidden || !played || REDUCED) return;
+  if(document.hidden || !played || REDUCED || LITE) return;
   if(Math.random() > 0.45) return;
   fallingPetals.push({
-    x: Math.random() * dust.width,
+    x: Math.random() * dustW,
     y: -20,
     vx: (Math.random() - 0.5) * 0.8 + 0.35,
     vy: Math.random() * 0.8 + 0.65,
@@ -1489,23 +1463,25 @@ setInterval(()=>{
 }, 2400);
 
 let hearts = [], bfs = [];
-function initBf(){for(let i=0;i<7;i++)bfs.push({cx:dust.width*(.15+Math.random()*.7),cy:dust.height*(.25+Math.random()*.4),A:dust.width*(.12+Math.random()*.2),B:dust.height*(.08+Math.random()*.14),w1:.0004+Math.random()*.0004,w2:.0005+Math.random()*.0004,p:Math.random()*6.28,s:5+Math.random()*5,c:["#ff8aa1","#f0be72","#ffd9e0","#c09aff"][i%4]});}
+function initBf(){for(let i=0;i<7;i++)bfs.push({cx:dustW*(.15+Math.random()*.7),cy:dustH*(.25+Math.random()*.4),A:dustW*(.12+Math.random()*.2),B:dustH*(.08+Math.random()*.14),w1:.0004+Math.random()*.0004,w2:.0005+Math.random()*.0004,p:Math.random()*6.28,s:5+Math.random()*5,c:["#ff8aa1","#f0be72","#ffd9e0","#c09aff"][i%4]});}
 const HC = ["#ff8aa1","#ff5d8f","#ffb3c1","#f0be72","#ffd9e0"];
 function heartPath(c,s){c.beginPath();c.moveTo(0,s*.9);c.bezierCurveTo(-s*1.2,s*.1,-s*.8,-s*.9,0,-s*.35);c.bezierCurveTo(s*.8,-s*.9,s*1.2,s*.1,0,s*.9);c.closePath();}
 function spawnHearts(x,y,n,burst){
   for(let i=0;i<n;i++){
+    if(hearts.length >= (LITE ? 16 : 50)) break;
     const a=-Math.PI/2+(Math.random()-.5)*2.4, sp=Math.random()*2.6+1;
     hearts.push({x,y,burst,vx:burst?Math.cos(a)*sp:0,vy:burst?Math.sin(a)*sp-.6:-(Math.random()*.7+.5),ph:Math.random()*6.28,s:Math.random()*7+6,c:HC[(Math.random()*HC.length)|0],life:burst?1.1:1.6});
   }
 }
-let lastT = 0;
+let lastT = 0, particleRAF = 0;
 const particleColor = getComputedStyle(document.documentElement).getPropertyValue("--particle").trim() || "#ffd9a0";
+function ensureParticleLoop(){if(!particleRAF&&!document.hidden)particleRAF=requestAnimationFrame(loop);}
 function loop(t){
-  requestAnimationFrame(loop);
-  if(document.hidden || !dust.width) return;
+  particleRAF=0;
+  if(document.hidden || !dustW) return;
   const dt = Math.min(50, t - lastT || 16);
   lastT = t;
-  dctx.clearRect(0, 0, dust.width, dust.height);
+  dctx.clearRect(0, 0, dustW, dustH);
 
   // 1. Draw glowing fireflies (lucciole)
   const col = particleColor;
@@ -1514,7 +1490,7 @@ function loop(t){
     p.y -= p.speedY * dt * 0.05;
     p.phase += dt * 0.002;
     p.x += Math.sin(p.phase) * 0.35 + p.speedX;
-    if(p.y < -10){ p.y = dust.height + 10; p.x = Math.random()*dust.width; }
+    if(p.y < -10){ p.y = dustH + 10; p.x = Math.random()*dustW; }
     const alpha = p.maxAlpha * (0.65 + 0.35 * Math.sin(p.phase * 2));
     dctx.globalAlpha = Math.max(0, Math.min(1, alpha));
     dctx.beginPath();
@@ -1527,7 +1503,7 @@ function loop(t){
     const pt = fallingPetals[i];
     pt.x += pt.vx; pt.y += pt.vy;
     pt.angle += pt.vRot;
-    if(pt.y > dust.height + 20 || pt.y < -20 || pt.x < -20 || pt.x > dust.width + 20) { fallingPetals.splice(i, 1); continue; }
+    if(pt.y > dustH + 20 || pt.y < -20 || pt.x < -20 || pt.x > dustW + 20) { fallingPetals.splice(i, 1); continue; }
     dctx.save();
     dctx.translate(pt.x, pt.y);
     dctx.rotate(pt.angle);
@@ -1571,8 +1547,9 @@ function loop(t){
     dctx.beginPath(); dctx.arc(e.x, e.y, e.r, 0, 6.28); dctx.fill();
   }
   dctx.globalAlpha = 1;
+  if(dustOn || fallingPetals.length || hearts.length || extra.length) ensureParticleLoop();
 }
-requestAnimationFrame(loop);
+document.addEventListener("visibilitychange",()=>{if(document.hidden){cancelAnimationFrame(particleRAF);particleRAF=0;}else if(played)ensureParticleLoop();});
 
 /* Subtle camera parallax on cursor move */
 let parallaxPoint=null, parallaxRAF=0;
@@ -1612,7 +1589,6 @@ const soundBtn = document.getElementById("soundBtn");
 const soundLabel = document.getElementById("soundLabel");
 soundBtn.onclick = (e) => {
   e.stopPropagation();
-  initAudio();
   soundMuted = !soundMuted;
   if(soundMuted){ setSongVolume(0); bgSong.pause(); }
   else if(songStarted && !document.hidden){ const p=bgSong.play(); if(p&&p.catch)p.catch(()=>{}); setSongVolume(finaleDucked?.49:.7); }
@@ -1750,17 +1726,17 @@ intro.addEventListener("keydown", e => {
 
 setInterval(()=>{ if(document.hidden||!played||REDUCED) return;
   const r=dust.getBoundingClientRect();
-  spawnHearts(Math.random()*dust.width,dust.height+10,1,false);
+  spawnHearts(Math.random()*dustW,dustH+10,1,false);
 },750);
 $("stage").addEventListener("pointerdown",e=>{
   if(!played||REDUCED||e.target.closest(".chip,#sheet")) return;
   const r=dust.getBoundingClientRect();
-  spawnHearts((e.clientX-r.left)/r.width*dust.width,(e.clientY-r.top)/r.height*dust.height,9,true);
+  spawnHearts((e.clientX-r.left)/r.width*dustW,(e.clientY-r.top)/r.height*dustH,9,true);
 },{passive:true});
 
 $("gBtn").addEventListener("click",()=>{
   const gate=$("gate"); gate.classList.add("opening");
-  startSongFromGesture(); initAudio();
+  startSongFromGesture();
   setTimeout(()=>{ gate.classList.add("out"); playSequence(); }, REDUCED?0:750);
 },{once:true});
 /* ================= FINALE: heart of light ================= */
@@ -1781,7 +1757,6 @@ function openFinale(){
   }
   finaleDucked=true; if(songStarted&&!soundMuted)setSongVolume(.49);
   fT0=performance.now(); capI=0;
-  initAudio(); [523.25,659.25,783.99,1046.5].forEach((f,i)=>playTone(f,"sine",1.8+i*.18,2.8,.06));
   setTimeout(nextCap,3800); capTimer=setInterval(nextCap,4200);
   finLoop();
 }

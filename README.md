@@ -9,3 +9,7 @@ A static romantic garden for Mpho. Open `index.html` locally or publish this fol
 - Edit the letter text in the `CONFIG` object's default message/lines and sender values.
 
 The site uses plain HTML, CSS, and JavaScript; there is no build step.
+
+## Hosting
+
+GitHub Pages can publish this folder from the `main` branch root. For Vercel, import this repository, choose the **Other** framework preset, leave the build command empty, and use `.` as the output directory. Vercel will serve `index.html` and `assets/song.mp3` as static files; no framework or build step is required.
