@@ -591,7 +591,10 @@ function startSongFromGesture(){
 }
 document.addEventListener("visibilitychange",()=>{
   if(document.hidden){ bgSong.pause(); }
-  else if(songStarted && !soundMuted){ const p=bgSong.play(); if(p&&p.catch)p.catch(()=>{}); }
+  else {
+    if(songStarted && !soundMuted){ const p=bgSong.play(); if(p&&p.catch)p.catch(()=>{}); }
+    if(played && !messageOn && matchMedia("(max-width:700px), (pointer:coarse)").matches) revealMessage(false);
+  }
 });
 /* ================= PALETTES & THEMES ================= */
 function getPalettes(theme){
@@ -1238,6 +1241,7 @@ function rippleFx(x, y){
 
 async function playSequence(){
   if(played) return; played = true;
+  const mobileLayout = matchMedia("(max-width:700px), (pointer:coarse)").matches;
   document.getElementById("intro").classList.add("hidden");
   document.getElementById("horizon").classList.add("on");
   setCam(1.55, 0);
@@ -1255,12 +1259,18 @@ async function playSequence(){
   const blooming = hero.bloom();
   await wait(900);
   setCam(1.25, 1600);
-  await blooming;
+  if(mobileLayout) await Promise.race([blooming.catch(()=>{}), wait(2200)]);
+  else await blooming;
 
   // 2. Pulse from hero, camera pulls back smoothly
   rippleFx(hero.cx, hero.cy);
   setCam(0.95, 3200);
   await wait(400);
+
+  // On phones, show the letter while the meadow finishes growing. Background
+  // tabs can throttle animations, so neither the hero bloom nor flower wave
+  // should block the message indefinitely.
+  if(mobileLayout && !messageOn) revealMessage(false);
 
   // 3. Gradual botanical flowering wave across the meadow
   // Staggered by layer (back -> mid -> front) and radial distance from center
@@ -1281,7 +1291,7 @@ async function playSequence(){
   // 4. Settling camera & dedication message
   setCam(0.92, 2200);
   await wait(800);
-  revealMessage(false);
+  if(!messageOn) revealMessage(false);
 }
 
 function revealMessage(instant){
