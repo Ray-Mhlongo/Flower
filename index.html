@@ -1481,9 +1481,13 @@ function spawnHearts(x,y,n,burst){
     hearts.push({x,y,burst,vx:burst?Math.cos(a)*sp:0,vy:burst?Math.sin(a)*sp-.6:-(Math.random()*.7+.5),ph:Math.random()*6.28,s:Math.random()*7+6,c:HC[(Math.random()*HC.length)|0],life:burst?1.1:1.6});
   }
 }
-let lastT = 0, particleRAF = 0;
+let lastT = 0, particleRAF = 0, particleTimer = 0;
 const particleColor = getComputedStyle(document.documentElement).getPropertyValue("--particle").trim() || "#ffd9a0";
-function ensureParticleLoop(){if(!particleRAF&&!document.hidden)particleRAF=requestAnimationFrame(loop);}
+function ensureParticleLoop(){
+  if(particleRAF||particleTimer||document.hidden||finOn) return;
+  if(LITE) particleTimer=setTimeout(()=>{particleTimer=0;if(!document.hidden&&!finOn)particleRAF=requestAnimationFrame(loop);},34);
+  else particleRAF=requestAnimationFrame(loop);
+}
 function loop(t){
   particleRAF=0;
   if(document.hidden || !dustW) return;
@@ -1557,7 +1561,10 @@ function loop(t){
   dctx.globalAlpha = 1;
   if(dustOn || fallingPetals.length || hearts.length || extra.length) ensureParticleLoop();
 }
-document.addEventListener("visibilitychange",()=>{if(document.hidden){cancelAnimationFrame(particleRAF);particleRAF=0;}else if(played)ensureParticleLoop();});
+document.addEventListener("visibilitychange",()=>{
+  if(document.hidden){cancelAnimationFrame(particleRAF);particleRAF=0;clearTimeout(particleTimer);particleTimer=0;}
+  else if(played)ensureParticleLoop();
+});
 
 /* Subtle camera parallax on cursor move */
 let parallaxPoint=null, parallaxRAF=0;
@@ -1750,11 +1757,12 @@ $("gBtn").addEventListener("click",()=>{
 /* ================= FINALE: heart of light ================= */
 const fin=$("finale"), fc=$("finC"), fx=fc.getContext("2d");
 const CAP=["I love you, Mpho.","You make every day bloom.","Thank you for being you.","Forever starts with you."];
-let finOn=false, fp=[], fT0=0, finRAF=0, capI=0, capTimer=0;
+let finOn=false, fp=[], fT0=0, finRAF=0, finTimer=0, capI=0, capTimer=0;
 function nextCap(){const c=$("finCap"); c.classList.remove("show"); setTimeout(()=>{ if(!finOn) return; c.textContent=CAP[capI++%CAP.length]; c.classList.add("show"); },700);}
 function openFinale(){
   if(finOn) return; finOn=true; fin.classList.add("on"); fin.setAttribute("aria-hidden","false");
-  const dpr=Math.min(LITE?1.5:2,devicePixelRatio||1), W=innerWidth, H=innerHeight;
+  cancelAnimationFrame(particleRAF); particleRAF=0; clearTimeout(particleTimer); particleTimer=0;
+  const dpr=Math.min(LITE?1.25:2,devicePixelRatio||1), W=innerWidth, H=innerHeight;
   fc.width=W*dpr; fc.height=H*dpr; fx.setTransform(dpr,0,0,dpr,0,0);
   const S=Math.min(W*.72,480)/32, cx=W/2, cy=H*.42, N=LITE?Math.min(W<600?380:560,560):(W<600?560:900);
   fp=[];
@@ -1769,7 +1777,9 @@ function openFinale(){
   finLoop();
 }
 function finLoop(){
-  if(!finOn) return; finRAF=requestAnimationFrame(finLoop);
+  if(!finOn) return;
+  if(LITE) finTimer=setTimeout(()=>{finTimer=0;if(finOn)finRAF=requestAnimationFrame(finLoop);},34);
+  else finRAF=requestAnimationFrame(finLoop);
   const tt=performance.now()-fT0, W=innerWidth, H=innerHeight, cx=W/2, cy=H*.42;
   const ph=tt*6.2832/880, b=.05*Math.pow(Math.max(0,Math.sin(ph)),8)+.035*Math.pow(Math.max(0,Math.sin(ph-1.15)),8), m=1+(tt>2200?b:0);
   fx.globalCompositeOperation="source-over"; fx.globalAlpha=1; fx.clearRect(0,0,W,H);
@@ -1785,7 +1795,7 @@ function finLoop(){
   if(tt>2600&&tt<4400){const q=(tt-2600)/1800; fx.globalAlpha=(1-q)*.8; fx.strokeStyle="#ffd9e0"; fx.lineWidth=2; fx.beginPath(); fx.arc(cx,cy,q*Math.max(W,H)*.7,0,6.2832); fx.stroke();}
   fx.globalAlpha=1;
 }
-function closeFinale(){finOn=false; cancelAnimationFrame(finRAF); clearInterval(capTimer); fin.classList.remove("on"); fin.setAttribute("aria-hidden","true"); $("finCap").classList.remove("show"); finaleDucked=false; if(songStarted&&!soundMuted)setSongVolume(.7);}
+function closeFinale(){finOn=false; cancelAnimationFrame(finRAF); clearTimeout(finTimer); finTimer=0; clearInterval(capTimer); fin.classList.remove("on"); fin.setAttribute("aria-hidden","true"); $("finCap").classList.remove("show"); finaleDucked=false; if(songStarted&&!soundMuted)setSongVolume(.7); if(played)ensureParticleLoop();}
 $("moreBtn").onclick=e=>{e.stopPropagation(); openFinale();};
 $("finClose").onclick=closeFinale;
 addEventListener("keydown",e=>{ if(e.key==="Escape"&&finOn) closeFinale(); });
